@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Engine Ears</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#121314">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: shop instrument, plain and confident, a little dry humor
+   IDEA: an analog tachometer cluster with a scope screen beside it
+   PICTURE: big tach dial whose needle swings to the measured RPM, over dark scope traces
+   COLOUR and TYPE: instrument black, white numerals, tach-needle red accent; Barlow Condensed numerals, Barlow text
+   LAYOUT: title, dial + controls, then scope strips (timeline, close-up, spectrogram), segment table, other ears, fine-tuning */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c0c0d);--ink:light-dark(#141414,#f1f1f1);--mute:light-dark(#5c6068,#a4a8b0);--line:light-dark(#dcdde0,#2a2b2e);--card:light-dark(#f3f3f4,#161718);--panel:#121314;--pink:#f3f3f3;--red:#e10600;--red2:light-dark(#c10500,#ff3b2e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(22px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,.num{font-family:"Barlow Condensed",Barlow,sans-serif}
+h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0 0 6px;font-weight:700;text-wrap:balance}
+h2{font-size:28px;line-height:1.1;margin:0 0 6px;font-weight:600}
+p{margin:0 0 10px;max-width:68ch}
+.lede{color:var(--mute);font-size:17px}
+.inst{background:var(--panel);color:var(--pink)}
+.top{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center}
+.dial{width:100%;max-width:460px;margin:0 auto;display:block}
+#needle{transform-box:view-box;transform-origin:160px 160px;transition:transform .9s cubic-bezier(.3,1.5,.5,1)}
+@media(prefers-reduced-motion:reduce){#needle{transition:none}}
+.ctl{display:flex;flex-direction:column;gap:14px}
+.btns{display:flex;flex-wrap:wrap;gap:10px}
+button,.filebtn{font:600 16px/1 Barlow,sans-serif;min-height:44px;padding:0 18px;border-radius:6px;border:1.5px solid #4a4c50;background:transparent;color:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+button.pri,.filebtn{background:var(--red);border-color:var(--red);color:#fff}
+button:focus-visible,.filebtn:focus-within,input:focus-visible,summary:focus-visible{outline:3px solid #ff8a80;outline-offset:2px}
+.filebtn input{position:absolute;opacity:0;width:1px;height:1px}
+.status{font-size:15px;color:#b9bcc2;min-height:1.5em}
+.how{font-size:15px;color:#b9bcc2}
+.how ol{margin:6px 0 0;padding-left:20px}
+.flags{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.flags li{font-size:15px;padding:8px 12px;border-left:3px solid #6b6e74;background:#1b1c1e}
+.flags li.warn{border-color:var(--red)}
+.meter{height:8px;background:#26272a;border-radius:4px;overflow:hidden}.meter i{display:block;height:100%;width:0;background:var(--red)}
+.scopes{display:grid;gap:14px;margin-top:22px}
+.scope{background:#0a0a0b;border:1px solid #26272a;border-radius:8px;padding:10px 12px 12px}
+.scope h3{font:600 15px/1.2 Barlow,sans-serif;margin:0 0 8px;color:#d7d9dc;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.scope h3 span{color:#8d9097;font-weight:500}
+.fig{position:relative}.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+#tlw{height:120px}#cuw{height:130px}#spw{height:200px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-weight:600;color:var(--mute);border-bottom:1.5px solid var(--line);padding:6px 8px}
+td{border-bottom:1px solid var(--line);padding:8px;vertical-align:middle}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.sel td{background:var(--card)}
+tbody tr{cursor:pointer}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--red)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px;align-items:center}
+.chips button{min-height:38px;font-size:15px;border-color:var(--line)}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chips input{width:70px;font:16px Barlow,sans-serif;min-height:38px;padding:0 8px;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.tag{font-size:13px;color:var(--mute)}
+.small{font-size:13px;color:var(--mute)}
+details{border-top:1.5px solid var(--line);padding-top:14px}
+summary{font:600 20px/1.2 "Barlow Condensed",sans-serif;cursor:pointer;min-height:44px;display:flex;align-items:center}
+.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:18px;margin-top:10px}
+.set label{display:grid;gap:4px;font-weight:500}
+.set label span{font-size:14px;color:var(--mute);font-weight:400}
+.set input[type=range]{width:100%;accent-color:var(--red);min-height:32px}
+.set input[type=number]{font:16px Barlow,sans-serif;min-height:44px;padding:0 10px;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:120px}
+.busy{position:fixed;inset:auto 16px 16px auto;background:var(--red);color:#fff;font-weight:600;padding:10px 16px;border-radius:6px}
+pre,.scroll{overflow-x:auto}
+@media(max-width:760px){.top,.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.stack tr{border-bottom:1px solid var(--line)}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band" style="padding-bottom:18px"><div class="wrap">
+  <h1>Engine Ears</h1>
+  <p class="lede">A tachometer that listens. Let a flapper slap the spinning part once per turn, and it counts the hits. It also picks out the other hums and rhythms in the recording.</p>
+</div></header>
+
+<section class="band inst"><div class="wrap">
+  <div class="top">
+    <div>
+      <svg class="dial" id="gauge" viewBox="0 0 320 320" role="img" aria-label="Tachometer reading"></svg>
+    </div>
+    <div class="ctl">
+      <div class="btns">
+        <label class="filebtn">Load a recording<input type="file" id="file" accept="audio/*,video/*"></label>
+        <button id="rec">Record live</button>
+        <button id="demo">Demo</button>
+        <button id="copy">Copy result</button>
+      </div>
+      <div id="recbox" hidden><div class="meter"><i id="lvl"></i></div><div class="small" id="rect" style="color:#b9bcc2">0.0 s</div></div>
+      <div class="status" id="status" aria-live="polite"></div>
+      <ul class="flags" id="flags"></ul>
+      <div class="how">
+        <strong>How to record</strong>
+        <ol>
+          <li>Start recording with the machine running. Any recorder or camera app works; turn off its noise reduction or "enhance" option if it has one.</li>
+          <li>Hold the flapper in for a few seconds, pull it out for a few seconds, and repeat three or four times.</li>
+          <li>Load the file here. The out stretches teach it the background; the in stretches are what it counts.</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+
+  <div class="scopes">
+    <div class="scope"><h3>Whole recording <span id="tlcap">tap a red stretch to inspect it</span></h3><div class="fig" id="tlw"><canvas id="tl"></canvas></div></div>
+    <div class="scope"><h3>Close-up <span id="cucap"></span></h3><div class="fig" id="cuw"><canvas id="cu"></canvas></div></div>
+    <div class="scope"><h3>Spectrogram <span>30 Hz to 16 kHz, log scale</span></h3><div class="fig" id="spw"><canvas id="sp"></canvas></div></div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Flapper stretches</h2>
+  <p class="small">Each red stretch is measured on its own. Uncheck one to leave it out of the result.</p>
+  <table class="stack" id="segt">
+    <thead><tr><th>Use</th><th>Stretch</th><th>Time</th><th class="n">Ticks</th><th class="n">RPM</th><th class="n">Spread</th><th>Notes</th></tr></thead>
+    <tbody></tbody>
+  </table>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Other ears</h2>
+  <p class="small">Repeating sounds anywhere in the recording, no flapper needed. Pick how many events a source makes per turn to convert to RPM.</p>
+  <div class="chips" id="epr">
+    <button data-v="1" aria-pressed="true">Once per turn</button>
+    <button data-v="2">4-cylinder four-stroke firing</button>
+    <button data-v="3">6-cylinder four-stroke firing</button>
+    <label class="small">Custom <input type="number" id="eprc" min="0.1" step="0.5" value="1" inputmode="decimal"></label>
+  </div>
+  <div class="two">
+    <div><h3 style="margin:0 0 6px;font:600 18px Barlow,sans-serif">Tones</h3>
+      <div class="scroll"><table id="tones"><thead><tr><th class="n">Frequency</th><th class="n">RPM</th><th>Notes</th></tr></thead><tbody></tbody></table></div></div>
+    <div><h3 style="margin:0 0 6px;font:600 18px Barlow,sans-serif">Rhythms</h3>
+      <div class="scroll"><table id="rhy"><thead><tr><th class="n">Every</th><th class="n">Per minute</th><th class="n">RPM</th><th>Notes</th></tr></thead><tbody></tbody></table></div></div>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <details>
+    <summary>Fine-tuning</summary>
+    <div class="set">
+      <label>Ticks per revolution <span>Tabs or tape strips the flapper hits each turn.</span><input type="number" id="tpr" min="1" step="1" value="1" inputmode="numeric"></label>
+      <label>High-pass: <b id="hpv">1,500 Hz</b> <span>Cuts motor hum below this. Raise it if a loud machine swamps the ticks.</span><input type="range" id="hp" min="300" max="6000" step="100" value="1500"></label>
+      <label>Detection threshold: <b id="thrv">0.35</b> <span>Fraction of the way from background to a typical tick. Lower catches weak ticks; higher ignores ring.</span><input type="range" id="thr" min="0.15" max="0.7" step="0.05" value="0.35"></label>
+      <label>Stretch split: <b id="biasv">0 dB</b> <span>Moves the in/out dividing line. Raise it if quiet gaps get counted as flapper-in.</span><input type="range" id="bias" min="-6" max="6" step="0.5" value="0"></label>
+      <label style="grid-template-columns:auto 1fr;align-items:center;gap:10px"><input type="checkbox" id="mf" checked> Learn the tick's sound <span style="grid-column:1/-1">Builds a template from the strongest hits and listens for that shape. Turn off if the hits vary a lot.</span></label>
+    </div>
+    <p class="small" style="margin-top:14px">Live recording needs a page opened from a regular web address with microphone permission. Inside Claude's viewer the microphone is blocked, so record with the phone's own app and load the file. Video files work too.</p>
+  </details>
+</div></section>
+<div class="busy" id="busy" hidden>Listening closely…</div>
+
+<script>
+const EE = (() => {
+  const fftCache = new Map();
+  function fft(re, im) {
+    const n = re.length;
+    let c = fftCache.get(n);
+    if (!c) {
+      const bits = Math.round(Math.log2(n)), rev = new Uint32Array(n);
+      for (let i = 0; i < n; i++) { let r = 0, v = i; for (let b = 0; b < bits; b++) { r = (r << 1) | (v & 1); v >>= 1; } rev[i] = r; }
+      const cs = new Float64Array(n / 2), sn = new Float64Array(n / 2);
+      for (let i = 0; i < n / 2; i++) { cs[i] = Math.cos(2 * Math.PI * i / n); sn[i] = -Math.sin(2 * Math.PI * i / n); }
+      c = { rev, cs, sn }; fftCache.set(n, c);
+    }
+    const { rev, cs, sn } = c;
+    for (let i = 0; i < n; i++) { const j = rev[i]; if (j > i) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+    for (let size = 2; size <= n; size <<= 1) {
+      const half = size >> 1, step = n / size;
+      for (let i = 0; i < n; i += size) for (let k = 0; k < half; k++) {
+        const wr = cs[k * step], wi = sn[k * step], a = i + k, b = a + half;
+        const tr = re[b] * wr - im[b] * wi, ti = re[b] * wi + im[b] * wr;
+        re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+      }
+    }
+  }
+  const hannCache = new Map();
+  function hann(n) { let w = hannCache.get(n); if (!w) { w = new Float64Array(n); for (let i = 0; i < n; i++) w[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (n - 1)); hannCache.set(n, w); } return w; }
+
+  function biquadHP(x, sr, fc, Q) {
+    const w = 2 * Math.PI * fc / sr, c = Math.cos(w), al = Math.sin(w) / (2 * Q), a0 = 1 + al;
+    const b0 = (1 + c) / 2 / a0, b1 = -(1 + c) / a0, b2 = b0, a1 = -2 * c / a0, a2 = (1 - al) / a0;
+    const y = new Float32Array(x.length); let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    for (let i = 0; i < x.length; i++) { const v = x[i], o = b0 * v + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = v; y2 = y1; y1 = o; y[i] = o; }
+    return y;
+  }
+  function hp(x, sr, fc) { fc = Math.min(fc, sr * 0.45); return biquadHP(biquadHP(x, sr, fc, 0.5412), sr, fc, 1.3066); }
+  function env(x, sr, attMs, relMs) {
+    const aA = Math.exp(-1000 / (attMs * sr)), aR = Math.exp(-1000 / (relMs * sr));
+    const y = new Float32Array(x.length); let s = 0;
+    for (let i = 0; i < x.length; i++) { const v = Math.abs(x[i]); s = v > s ? aA * s + (1 - aA) * v : aR * s + (1 - aR) * v; y[i] = s; }
+    return y;
+  }
+  function gather(a, ranges, maxN = 200000) {
+    let tot = 0; for (const [i0, i1] of ranges) tot += Math.max(0, i1 - i0);
+    const step = Math.max(1, Math.floor(tot / maxN)), out = [];
+    for (const [i0, i1] of ranges) for (let i = i0; i < i1; i += step) out.push(a[i]);
+    return Float32Array.from(out).sort();
+  }
+  function pctR(a, ranges, p) { const s = gather(a, ranges); return s.length ? s[Math.min(s.length - 1, Math.round(p * (s.length - 1)))] : 0; }
+  function median(arr) { if (!arr.length) return NaN; const s = [...arr].sort((u, v) => u - v), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
+
+  // indices of the top of each run above thr, merged by a lockout window (keeps the stronger peak)
+  function pick(a, i0, i1, thr, lock) {
+    const out = [];
+    for (let i = i0; i < i1;) {
+      if (a[i] > thr) {
+        let j = i, mx = i; while (j < i1 && a[j] > thr) { if (a[j] > a[mx]) mx = j; j++; }
+        const L = out.length;
+        if (L && mx - out[L - 1] < lock) { if (a[mx] > a[out[L - 1]]) out[L - 1] = mx; } else out.push(mx);
+        i = j;
+      } else i++;
+    }
+    return out;
+  }
+  function refine(a, k) { if (k < 1 || k >= a.length - 1) return 0; const l = a[k - 1], c = a[k], r = a[k + 1], d = l - 2 * c + r; return d < 0 ? Math.max(-0.5, Math.min(0.5, 0.5 * (l - r) / d)) : 0; }
+
+  function frames(xh, sr) {
+    const hop = Math.round(sr * 0.01), n = Math.floor(xh.length / hop), p = new Float64Array(n);
+    for (let f = 0; f < n; f++) { let s = 0; const o = f * hop; for (let i = 0; i < hop; i++) { const v = xh[o + i]; s += v * v; } p[f] = s / hop; }
+    return { p, hop };
+  }
+  function smoothDb(p, w) {
+    const n = p.length, c = new Float64Array(n + 1); for (let i = 0; i < n; i++) c[i + 1] = c[i] + p[i];
+    const h = w >> 1, o = new Float64Array(n);
+    for (let i = 0; i < n; i++) { const a = Math.max(0, i - h), b = Math.min(n, i + h + 1); o[i] = 10 * Math.log10((c[b] - c[a]) / (b - a) + 1e-20); }
+    return o;
+  }
+  function otsu(v) {
+    let lo = Infinity, hi = -Infinity; for (const x of v) { if (x < lo) lo = x; if (x > hi) hi = x; }
+    const B = 128, h = new Float64Array(B), sc = (B - 1) / ((hi - lo) || 1);
+    for (const x of v) h[Math.round((x - lo) * sc)]++;
+    let sum = 0; for (let i = 0; i < B; i++) sum += i * h[i];
+    let wB = 0, sB = 0, best = -1, bt = 0;
+    for (let i = 0; i < B; i++) {
+      wB += h[i]; if (!wB) continue; const wF = v.length - wB; if (!wF) break;
+      sB += i * h[i]; const mB = sB / wB, mF = (sum - sB) / wF, bv = wB * wF * (mB - mF) ** 2;
+      if (bv > best) { best = bv; bt = i; }
+    }
+    return lo + (bt + 0.5) / sc;
+  }
+  function segment(db, hopS, bias) {
+    const n = db.length, thr = otsu(db) + bias, lab = new Uint8Array(n);
+    let on = db[0] > thr;
+    for (let i = 0; i < n; i++) { if (on && db[i] < thr - 1) on = false; else if (!on && db[i] > thr + 1) on = true; lab[i] = on ? 1 : 0; }
+    let runs = [];
+    for (let i = 0; i < n;) { let j = i; while (j < n && lab[j] === lab[i]) j++; runs.push({ s: i, e: j, in: !!lab[i] }); i = j; }
+    const minF = Math.round(0.35 / hopS);
+    for (;;) {
+      if (runs.length < 2) break;
+      let k = -1, len = Infinity;
+      runs.forEach((r, i) => { const L = r.e - r.s; if (L < minF && L < len) { len = L; k = i; } });
+      if (k < 0) break;
+      runs[k].in = !runs[k].in;
+      const m = []; for (const r of runs) { const l = m[m.length - 1]; if (l && l.in === r.in) l.e = r.e; else m.push({ ...r }); }
+      runs = m;
+    }
+    let si = 0, ni = 0, so = 0, no = 0;
+    for (const r of runs) for (let i = r.s; i < r.e; i++) { if (r.in) { si += db[i]; ni++; } else { so += db[i]; no++; } }
+    return { runs, thr, sep: ni && no ? si / ni - so / no : 0 };
+  }
+  function levels(a, inR, outR, sr, cal) {
+    const bg = cal ? pctR(a, outR, 0.995) : pctR(a, inR, 0.6);
+    const p90 = pctR(a, inR, 0.9), pk = [];
+    for (const [i0, i1] of inR) for (const k of pick(a, i0, i1, Math.max(bg, p90), Math.round(0.002 * sr))) pk.push(a[k]);
+    pk.sort((u, v) => v - u);
+    const top = pk.slice(0, Math.max(1, Math.ceil(pk.length * 0.3)));
+    const tick = top.length && pk.length ? median(top) : bg * 2;
+    return { noise: bg, tick: Math.max(tick, bg * 1.01 + 1e-9) };
+  }
+  function buildTemplate(xh, e, sr, inR, thr) {
+    const lock = Math.round(0.002 * sr), cands = [];
+    for (const [i0, i1] of inR) for (const k of pick(e, i0, i1, thr, lock)) cands.push(k);
+    cands.sort((u, v) => e[v] - e[u]);
+    const pre = Math.round(0.0015 * sr), L = Math.round(0.0045 * sr), S = Math.round(0.001 * sr);
+    const starts = cands.slice(0, 40).map(k => k - pre).filter(s => s - S >= 0 && s + L + S < xh.length);
+    if (starts.length < 5) return null;
+    let ref = Float64Array.from(xh.subarray(starts[0], starts[0] + L));
+    const align = (s, r) => { let best = 0, bs = 0; for (let d = -S; d <= S; d++) { let c = 0; for (let j = 0; j < L; j++) c += r[j] * xh[s + d + j]; if (Math.abs(c) > Math.abs(best)) { best = c; bs = d; } } return { bs, best }; };
+    for (let it = 0; it < 2; it++) {
+      const acc = new Float64Array(L);
+      for (const s of starts) { const { bs, best } = align(s, ref), sg = best < 0 ? -1 : 1; for (let j = 0; j < L; j++) acc[j] += sg * xh[s + bs + j]; }
+      ref = acc;
+    }
+    let nr = 0; for (const v of ref) nr += v * v; nr = Math.sqrt(nr) || 1;
+    for (let j = 0; j < L; j++) ref[j] /= nr;
+    let q = 0;
+    for (const s of starts) { const { bs, best } = align(s, ref); let w = 0; for (let j = 0; j < L; j++) w += xh[s + bs + j] ** 2; q += Math.abs(best) / (Math.sqrt(w) || 1); }
+    return { t: Float32Array.from(ref), q: q / starts.length };
+  }
+  // y[n] = sum_k t[k] x[n+k], via overlap-save FFT
+  function xcorr(x, t) {
+    const L = t.length; let N = 4096; while (N < 4 * L) N <<= 1; const M = N - L + 1;
+    const hr = new Float64Array(N), hi = new Float64Array(N);
+    for (let k = 0; k < L; k++) hr[k] = t[L - 1 - k];
+    fft(hr, hi);
+    const y = new Float32Array(x.length), br = new Float64Array(N), bi = new Float64Array(N);
+    for (let s = 0; s < x.length; s += M) {
+      for (let i = 0; i < N; i++) { br[i] = s + i < x.length ? x[s + i] : 0; bi[i] = 0; }
+      fft(br, bi);
+      for (let k = 0; k < N; k++) { const r = br[k] * hr[k] - bi[k] * hi[k], m = br[k] * hi[k] + bi[k] * hr[k]; br[k] = r; bi[k] = -m; }
+      fft(br, bi);
+      for (let m = L - 1; m < N; m++) { const n = s + m - L + 1; if (n < x.length) y[n] = br[m] / N; }
+    }
+    return y;
+  }
+  function autocorr(d) {
+    let mean = 0; for (const v of d) mean += v; mean /= d.length || 1;
+    let N = 1; while (N < 2 * d.length) N <<= 1;
+    const re = new Float64Array(N), im = new Float64Array(N);
+    for (let i = 0; i < d.length; i++) re[i] = d[i] - mean;
+    fft(re, im);
+    for (let k = 0; k < N; k++) { re[k] = re[k] * re[k] + im[k] * im[k]; im[k] = 0; }
+    fft(re, im);
+    const ac = new Float64Array(d.length), z = re[0] || 1;
+    for (let l = 0; l < d.length; l++) ac[l] = re[l] / z;
+    return ac;
+  }
+  function pool(a, sr, i0, i1, fs2, useMax) {
+    const r = sr / fs2, n = Math.floor((i1 - i0) / r), d = new Float64Array(n);
+    for (let j = 0; j < n; j++) {
+      const a0 = i0 + Math.floor(j * r), b0 = i0 + Math.floor((j + 1) * r); let m = 0;
+      if (useMax) { for (let k = a0; k < b0; k++) if (a[k] > m) m = a[k]; } else { for (let k = a0; k < b0; k++) m += a[k]; m /= Math.max(1, b0 - a0); }
+      d[j] = m;
+    }
+    return d;
+  }
+  const FS2 = 8000;
+  function periodAC(D, sr, i0, i1) {
+    const d = pool(D, sr, i0, i1, FS2, true), n = d.length; if (n < 128) return null;
+    const ac = autocorr(d), maxLag = Math.min(Math.round(2 * FS2), Math.floor(n * 0.5));
+    let l = 1; while (l < maxLag && ac[l] > 0.25) l++; l = Math.max(l, 8);
+    let best = -1; for (let k = l; k <= maxLag; k++) if (best < 0 || ac[k] > ac[best]) best = k;
+    if (best < 0) return null;
+    for (const div of [4, 3, 2]) {
+      const c = best / div, w = Math.max(2, Math.round(0.03 * c)); let bk = -1;
+      for (let k = Math.max(l, Math.round(c - w)); k <= Math.round(c + w); k++) if (bk < 0 || ac[k] > ac[bk]) bk = k;
+      if (bk > 0 && ac[bk] >= 0.85 * ac[best]) { best = bk; break; }
+    }
+    return { P: (best + refine(ac, best)) / FS2, conf: ac[best], res: 1 / FS2 };
+  }
+  function segAnalyze(D, sr, i0, i1, thr, tpr, s) {
+    const per = periodAC(D, sr, i0, i1);
+    const lock = per && per.conf > 0.2 ? Math.max(0.0008, 0.5 * per.P) : 0.002;
+    const ticks = pick(D, i0, i1, thr, Math.round(lock * sr)).map(k => (k + refine(D, k)) / sr);
+    const out = { a: s.a, b: s.b, ticks, rpm: NaN, per, lock };
+    const iv = []; for (let i = 1; i < ticks.length; i++) iv.push(ticks[i] - ticks[i - 1]);
+    if (iv.length < 3) return out;
+    const m = median(iv); out.medIv = m;
+    const inst = [];
+    for (let i = 0; i < iv.length; i++) if (iv[i] > 0.75 * m && iv[i] < 1.25 * m) inst.push({ t: (ticks[i] + ticks[i + 1]) / 2, r: 60 / iv[i] / tpr });
+    out.irregular = iv.length - inst.length; out.intervals = iv.length;
+    out.rpm = out.irregular === 0 ? 60 * (ticks.length - 1) / (ticks[ticks.length - 1] - ticks[0]) / tpr : 60 / m / tpr;
+    const rs = inst.map(q => q.r), mean = rs.reduce((u, v) => u + v, 0) / rs.length;
+    out.std = Math.sqrt(rs.reduce((u, v) => u + (v - mean) ** 2, 0) / rs.length);
+    out.min = Math.min(...rs); out.max = Math.max(...rs);
+    if (inst.length >= 6) {
+      const tm = inst.reduce((u, q) => u + q.t, 0) / inst.length;
+      let sxy = 0, sxx = 0; for (const q of inst) { sxy += (q.t - tm) * (q.r - mean); sxx += (q.t - tm) ** 2; }
+      const slope = sxx ? sxy / sxx : 0, span = inst[inst.length - 1].t - inst[0].t;
+      const resid = Math.sqrt(inst.reduce((u, q) => u + (q.r - mean - slope * (q.t - tm)) ** 2, 0) / inst.length);
+      out.drift = slope * span / out.rpm;
+      out.driftSig = Math.abs(slope * span) > 2 * resid / Math.sqrt(inst.length) * 3;
+    }
+    if (per) { out.rpmAC = 60 / per.P / tpr; out.acTol = Math.max(0.03, 2 * per.res / per.P); }
+    return out;
+  }
+  function analyze(x, sr, o) {
+    const dur = x.length / sr, xh = hp(x, sr, o.hpHz);
+    const { p, hop } = frames(xh, sr), hopS = hop / sr;
+    const db = smoothDb(p, Math.max(3, Math.round(0.4 / hopS)));
+    const sg = segment(db, hopS, o.segBias);
+    let calibrated = sg.sep >= 4, segs = [];
+    const trim = 0.2;
+    if (calibrated) for (const r of sg.runs) {
+      const a = r.s * hopS + (r.s > 0 ? trim : 0.05), b = r.e * hopS - (r.e < db.length ? trim : 0.05);
+      if (b - a >= 0.3) segs.push({ a, b, in: r.in });
+    }
+    if (!segs.some(s => s.in) || !segs.some(s => !s.in)) { calibrated = false; const e = Math.min(0.1, dur * 0.05); segs = [{ a: e, b: dur - e, in: true }]; }
+    const R = s => [Math.floor(s.a * sr), Math.min(x.length, Math.floor(s.b * sr))];
+    const ins = segs.filter(s => s.in), outs = segs.filter(s => !s.in);
+    const e1 = env(xh, sr, 0.3, 3);
+    const lv = levels(e1, ins.map(R), outs.map(R), sr, calibrated);
+    let D = e1, tpl = null, tplQ = 0, lv2 = lv;
+    if (o.matched) {
+      const t = buildTemplate(xh, e1, sr, ins.map(R), lv.noise + 0.35 * (lv.tick - lv.noise));
+      if (t) { tplQ = t.q; if (t.q >= 0.35) { tpl = t.t; D = env(xcorr(xh, tpl), sr, 0.2, 2); lv2 = levels(D, ins.map(R), outs.map(R), sr, calibrated); } }
+    }
+    const thr = Math.max(lv2.noise * 1.5, lv2.noise + o.thrFrac * (lv2.tick - lv2.noise));
+    let k = 0; for (const s of segs) if (s.in) s.k = k++;
+    const res = ins.map(s => { const [i0, i1] = R(s); return segAnalyze(D, sr, i0, i1, thr, o.tpr, s); });
+    if (tpl) { let m = 0; for (let j = 1; j < tpl.length; j++) if (Math.abs(tpl[j]) > Math.abs(tpl[m])) m = j; for (const q of res) q.ticks = q.ticks.map(t => t + m / sr); }
+    return { sr, dur, x, xh, e1, D, segs, ins: res, thr, calibrated, tpl, tplQ, noise: lv2.noise, tick: lv2.tick, db, hopS, sep: sg.sep, tpr: o.tpr };
+  }
+  function overall(r, inc) {
+    const ok = r.ins.filter((s, i) => inc[i] && isFinite(s.rpm) && s.ticks.length >= 4);
+    if (!ok.length) return null;
+    const arr = ok.map(s => ({ v: s.rpm, w: s.ticks.length })).sort((u, v) => u.v - v.v);
+    const W = arr.reduce((u, q) => u + q.w, 0); let acc = 0, med = arr[0].v;
+    for (const q of arr) { acc += q.w; if (acc >= W / 2) { med = q.v; break; } }
+    const vals = ok.map(s => s.rpm);
+    const spread = ok.length > 1 ? (Math.max(...vals) - Math.min(...vals)) / 2 / med : (ok[0].std || 0) / med;
+    return { rpm: med, n: ok.length, ticks: W, spread };
+  }
+
+  // ---------- Other ears ----------
+  function spectrum(x, sr) {
+    let N = 32768; while (N > 2048 && x.length < 2 * N) N >>= 1; if (x.length < N) return null;
+    const nF = Math.floor((x.length - N) / (N / 2)) + 1, hop = nF > 120 ? Math.floor((x.length - N) / 119) : N / 2;
+    const w = hann(N), ps = new Float64Array(N / 2), re = new Float64Array(N), im = new Float64Array(N);
+    let cnt = 0;
+    for (let s = 0; s + N <= x.length && cnt < 120; s += hop) {
+      for (let i = 0; i < N; i++) { re[i] = x[s + i] * w[i]; im[i] = 0; }
+      fft(re, im); for (let k = 0; k < N / 2; k++) ps[k] += re[k] * re[k] + im[k] * im[k]; cnt++;
+    }
+    const df = sr / N, kMax = Math.min(N / 2 - 3, Math.floor(5000 / df)), db = new Float64Array(kMax + 3);
+    for (let k = 0; k < db.length; k++) db[k] = 10 * Math.log10(ps[k] / cnt + 1e-20);
+    const h = Math.max(6, Math.round(25 / df)), c = new Float64Array(db.length + 1);
+    for (let k = 0; k < db.length; k++) c[k + 1] = c[k] + db[k];
+    const peaks = [];
+    for (let k = Math.max(3, Math.ceil(12 / df)); k <= kMax; k++) {
+      let isMax = true; for (let j = -2; j <= 2; j++) if (j && db[k + j] >= db[k]) { isMax = false; break; }
+      if (!isMax) continue;
+      const a = Math.max(0, k - h), b = Math.min(db.length, k + h + 1), base = (c[b] - c[a]) / (b - a), prom = db[k] - base;
+      if (prom >= 9) peaks.push({ f: (k + refine(db, k)) * df, prom, db: db[k] });
+    }
+    peaks.sort((u, v) => v.prom - u.prom);
+    const top = peaks.slice(0, 12).sort((u, v) => u.f - v.f);
+    for (const p of top) {
+      if (p.fam) continue;
+      const mem = top.filter(q => q !== p && !q.fam && (() => { const k = Math.round(q.f / p.f); return k >= 2 && k <= 12 && Math.abs(q.f - k * p.f) < Math.max(0.8 * df, 0.004 * q.f); })());
+      if (mem.length) { p.root = true; for (const q of mem) { q.fam = p; q.h = Math.round(q.f / p.f); } }
+    }
+    return { df, peaks: top };
+  }
+  function rhythms(e1, sr) {
+    const fs = 1000, d = pool(e1, sr, 0, e1.length, fs, false), n = d.length; if (n < 300) return [];
+    const ac = autocorr(d), maxL = Math.min(2000, Math.floor(n / 3)), c = [];
+    for (let l = 10; l < maxL; l++) if (ac[l] > 0.12 && ac[l] >= ac[l - 1] && ac[l] > ac[l + 1]) c.push({ P: (l + refine(ac, l)) / fs, ac: ac[l] });
+    c.sort((u, v) => v.ac - u.ac);
+    const kept = [];
+    for (const q of c) { if (kept.some(k => { const m = Math.round(q.P / k.P); return m >= 2 && Math.abs(q.P - m * k.P) < 0.03 * q.P || Math.abs(q.P - k.P) < 0.03 * q.P; })) continue; kept.push(q); if (kept.length >= 4) break; }
+    return kept;
+  }
+  function spectrogram(x, sr) {
+    const N = 2048, maxF = 900, hop = Math.max(256, Math.ceil((x.length - N) / maxF)), F = Math.max(1, Math.floor((x.length - N) / hop) + 1);
+    const rows = 160, fmin = 30, fmax = Math.min(sr / 2 * 0.95, 16000), df = sr / N, w = hann(N);
+    const band = []; for (let r = 0; r < rows; r++) {
+      const f0 = fmin * (fmax / fmin) ** (r / rows), f1 = fmin * (fmax / fmin) ** ((r + 1) / rows);
+      const k0 = Math.round(f0 / df), k1 = Math.max(k0, Math.round(f1 / df) - 1); band.push([k0, k1]);
+    }
+    const out = new Float32Array(F * rows), re = new Float64Array(N), im = new Float64Array(N);
+    for (let f = 0; f < F; f++) {
+      const s = f * hop; for (let i = 0; i < N; i++) { re[i] = (x[s + i] || 0) * w[i]; im[i] = 0; }
+      fft(re, im);
+      for (let r = 0; r < rows; r++) { let m = 0; for (let k = band[r][0]; k <= band[r][1]; k++) { const p = re[k] * re[k] + im[k] * im[k]; if (p > m) m = p; } out[f * rows + r] = 10 * Math.log10(m + 1e-20); }
+    }
+    const s = Float32Array.from(out).sort();
+    return { F, rows, fmin, fmax, db: out, lo: s[Math.floor(s.length * 0.2)], hi: s[s.length - 1], hopS: hop / sr, N };
+  }
+  function otherEars(r) {
+    return { spec: spectrum(r.x, r.sr), rhy: rhythms(r.e1, r.sr), sg: spectrogram(r.x, r.sr) };
+  }
+
+  function demo(sr = 48000, free = 1800, drag = 1750, segIn = [[3, 7], [10, 14.5], [17.5, 21]], dur = 22) {
+    const n = dur * sr, x = new Float32Array(n);
+    let seed = 7; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    const inS = t => segIn.some(([a, b]) => t >= a && t < b);
+    let rpm = free, shaft = 0, ph = 0; const ticks = [];
+    const kT = 1 / (1.5 * sr), kR = 1 / (0.3 * sr);
+    for (let i = 0; i < n; i++) {
+      const t = i / sr, on = inS(t);
+      rpm += ((on ? drag : free) - rpm) * (on ? kT : kR);
+      shaft += rpm / 60 / sr; ph += rpm / 60 / sr;
+      if (ph >= 1) { ph -= 1; if (on) ticks.push(i); }
+      x[i] = 0.02 * (rnd() * 2 - 1) + 0.05 * Math.sin(2 * Math.PI * 120 * t) + 0.03 * Math.sin(2 * Math.PI * shaft) + 0.035 * Math.sin(2 * Math.PI * 5 * shaft + 1) + 0.012 * Math.sin(2 * Math.PI * 10 * shaft);
+    }
+    const L = Math.round(0.014 * sr), d1 = 0.0018 * sr, d2 = 0.0015 * sr, o2 = Math.round(0.006 * sr);
+    for (const i0 of ticks) {
+      const amp = 0.45 * (0.75 + 0.5 * rnd()), p1 = rnd() * 0.3;
+      for (let j = 0; j < L && i0 + j < n; j++) {
+        let v = amp * Math.exp(-j / d1) * Math.sin(2 * Math.PI * 3100 * j / sr + p1);
+        if (j >= o2) v += 0.4 * amp * Math.exp(-(j - o2) / d2) * Math.sin(2 * Math.PI * 4300 * (j - o2) / sr);
+        if (j < 24) v += amp * 0.4 * (rnd() * 2 - 1);
+        x[i0 + j] += v;
+      }
+    }
+    return { x, sr };
+  }
+  return { analyze, overall, otherEars, demo };
+})();
+
+
+</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const S = { x: null, sr: 0, name: '', r: null, oe: null, inc: [], sel: 0, epr: 1, rec: null };
+const fmt = (v, d = 0) => isFinite(v) ? v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—';
+const fmtR = v => fmt(v, v < 100 ? 1 : 0);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const opt = () => ({ hpHz: +$('hp').value, thrFrac: +$('thr').value, segBias: +$('bias').value, matched: $('mf').checked, tpr: Math.max(1, Math.round(+$('tpr').value || 1)) });
+const status = t => { $('status').textContent = t; };
+
+function gauge(rpm) {
+  const v = isFinite(rpm) ? rpm : 0;
+  const steps = [100, 200, 300, 500, 800, 1000, 1500, 2000, 3000, 4000, 5000, 6000, 8000, 10000, 12000, 15000, 20000, 30000, 40000, 60000];
+  const max = steps.find(s => s >= v * 1.15) || steps[steps.length - 1];
+  const mult = max >= 3000 ? 1000 : max >= 300 ? 100 : 10;
+  const cand = [1, 2, 2.5, 5].flatMap(b => [b * mult / 10, b * mult, b * mult * 10]).sort((a, b) => a - b);
+  const major = cand.find(s => max / s <= 10 && max / s >= 4) || max / 5;
+  const cx = 160, cy = 160, R = 132, ang = u => (135 + 270 * u / max) * Math.PI / 180;
+  const P = (u, r) => [cx + r * Math.cos(ang(u)), cy + r * Math.sin(ang(u))];
+  let s = `<circle cx="160" cy="160" r="150" fill="#0a0a0b" stroke="#2c2d30" stroke-width="2"/><circle cx="160" cy="160" r="143" fill="none" stroke="#1d1e20" stroke-width="6"/>`;
+  const [rx0, ry0] = P(max * 0.85, R), [rx1, ry1] = P(max, R);
+  s += `<path d="M${rx0} ${ry0}A${R} ${R} 0 0 1 ${rx1} ${ry1}" fill="none" stroke="#e10600" stroke-width="9"/>`;
+  const minor = major / 5;
+  for (let u = 0; u <= max + 1e-6; u += minor) {
+    const isM = Math.abs(u / major - Math.round(u / major)) < 1e-6, [a, b] = P(u, R + 4), [c, d] = P(u, R - (isM ? 16 : 8));
+    s += `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="#f3f3f3" stroke-width="${isM ? 3 : 1.2}"/>`;
+    if (isM) { const [tx, ty] = P(u, R - 32); s += `<text x="${tx}" y="${ty + 8}" text-anchor="middle" font-family="Barlow Condensed" font-weight="600" font-size="23" fill="#f3f3f3">${+(u / mult).toFixed(1)}</text>`; }
+  }
+  s += `<text x="160" y="236" text-anchor="middle" font-family="Barlow Condensed" font-weight="700" font-size="50" fill="#fff">${isFinite(rpm) ? fmtR(rpm) : '—'}</text>`;
+  s += `<text x="160" y="258" text-anchor="middle" font-family="Barlow" font-size="13" fill="#9a9da3">RPM · dial x${mult.toLocaleString('en-US')}</text>`;
+  const deg = 135 + 270 * Math.min(v, max) / max;
+  s += `<g id="needle" style="transform:rotate(${deg}deg)"><path d="M150 156 L282 159.2 L282 160.8 L150 164 Z" fill="#e10600"/><path d="M160 160 L130 157.5 L130 162.5 Z" fill="#e10600"/></g><circle cx="160" cy="160" r="13" fill="#232427" stroke="#3a3b3f"/><circle cx="160" cy="160" r="4" fill="#e10600"/>`;
+  const g = $('gauge'), old = g.querySelector('#needle'), prev = old ? old.style.transform : 'rotate(135deg)';
+  g.innerHTML = s;
+  const n = g.querySelector('#needle'); n.style.transition = 'none'; n.style.transform = prev; n.getBoundingClientRect(); n.style.transition = ''; n.style.transform = `rotate(${deg}deg)`;
+}
+
+function prep(c) {
+  const dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h); return { g, w, h };
+}
+function empty(g, w, h, t) { g.fillStyle = '#6c6f75'; g.font = '14px Barlow, sans-serif'; g.textAlign = 'center'; g.fillText(t, w / 2, h / 2 + 5); g.textAlign = 'left'; }
+function drawTL() {
+  const { g, w, h } = prep($('tl')), r = S.r; if (!r) return empty(g, w, h, 'Load a recording or run the demo');
+  const X = t => t / r.dur * w, top = r.tick * 1.5, base = h - 16, Y = v => base - (base - 6) * Math.min(1, Math.sqrt(Math.max(0, v) / top));
+  for (const s of r.segs) if (s.in) {
+    const on = S.inc[s.k]; g.fillStyle = on ? 'rgba(225,6,0,.28)' : 'rgba(255,255,255,.06)'; g.fillRect(X(s.a), 0, X(s.b) - X(s.a), base);
+    if (s.k === S.sel) { g.strokeStyle = '#ff5a4f'; g.lineWidth = 2; g.strokeRect(X(s.a) + 1, 1, X(s.b) - X(s.a) - 2, base - 2); }
+  }
+  const D = r.D, n = D.length; g.strokeStyle = '#d6d8db'; g.lineWidth = 1; g.beginPath();
+  for (let px = 0; px < w; px++) { const a = Math.floor(px / w * n), b = Math.floor((px + 1) / w * n); let m = 0; for (let i = a; i < b; i += 4) if (D[i] > m) m = D[i]; g.moveTo(px + .5, base); g.lineTo(px + .5, Y(m)); }
+  g.stroke();
+  g.strokeStyle = '#ff8a80'; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(0, Y(r.thr)); g.lineTo(w, Y(r.thr)); g.stroke(); g.setLineDash([]);
+  g.fillStyle = '#8d9097'; g.font = '12px Barlow, sans-serif';
+  const st = [1, 2, 5, 10, 20, 30, 60].find(s => r.dur / s <= Math.max(3, w / 70)) || 60;
+  for (let t = 0; t <= r.dur; t += st) { g.fillText(t + ' s', Math.min(X(t) + 2, w - 28), h - 2); }
+}
+function drawCU() {
+  const { g, w, h } = prep($('cu')), r = S.r; const s = r && r.ins[S.sel];
+  if (!s || s.ticks.length < 2) { $('cucap').textContent = ''; return empty(g, w, h, r ? 'No ticks in this stretch' : ''); }
+  const P = s.medIv || 0.02, mid = s.ticks[s.ticks.length >> 1], W = Math.min(1.5, Math.max(0.02, 6 * P));
+  const t0 = Math.max(s.a, Math.min(mid - W / 2, s.b - W)), t1 = t0 + W, sr = r.sr, i0 = Math.floor(t0 * sr), i1 = Math.min(r.xh.length, Math.floor(t1 * sr));
+  $('cucap').textContent = `stretch ${S.sel + 1}, ${fmt(W * 1000)} ms`;
+  const X = i => (i - i0) / (i1 - i0) * w, mid0 = h * 0.42;
+  let pk = 1e-9; for (let i = i0; i < i1; i++) pk = Math.max(pk, Math.abs(r.xh[i]));
+  g.strokeStyle = '#6f7278'; g.beginPath();
+  for (let px = 0; px < w; px++) { const a = i0 + Math.floor(px / w * (i1 - i0)), b = i0 + Math.floor((px + 1) / w * (i1 - i0)); let lo = 0, hi = 0; for (let i = a; i <= b && i < i1; i++) { const v = r.xh[i]; if (v < lo) lo = v; if (v > hi) hi = v; } g.moveTo(px + .5, mid0 - hi / pk * mid0 * 0.9); g.lineTo(px + .5, mid0 - lo / pk * mid0 * 0.9 + 1); }
+  g.stroke();
+  const base = h - 4, top = r.tick * 1.3, Y = v => base - (h * 0.4) * Math.min(1, v / top);
+  g.strokeStyle = '#ff3b2e'; g.lineWidth = 1.5; g.beginPath();
+  for (let px = 0; px < w; px++) { const a = i0 + Math.floor(px / w * (i1 - i0)), b = Math.max(a + 1, i0 + Math.floor((px + 1) / w * (i1 - i0))); let m = 0; for (let i = a; i < b; i++) if (r.D[i] > m) m = r.D[i]; px ? g.lineTo(px, Y(m)) : g.moveTo(0, Y(m)); }
+  g.stroke(); g.lineWidth = 1;
+  g.strokeStyle = '#ff8a80'; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(0, Y(r.thr)); g.lineTo(w, Y(r.thr)); g.stroke(); g.setLineDash([]);
+  g.strokeStyle = '#fff'; g.lineWidth = 2;
+  for (const t of s.ticks) if (t >= t0 && t <= t1) { const x = X(t * sr); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 12); g.stroke(); }
+  g.lineWidth = 1;
+}
+const CMAP = (() => { const st = [[0, [10, 10, 11]], [0.35, [70, 6, 10]], [0.6, [200, 20, 10]], [0.82, [255, 120, 60]], [1, [255, 245, 230]]], m = []; for (let i = 0; i < 256; i++) { const u = i / 255; let k = 0; while (st[k + 1][0] < u) k++; const [a, A] = st[k], [b, B] = st[k + 1], f = (u - a) / (b - a); m.push(A.map((v, j) => Math.round(v + (B[j] - v) * f))); } return m; })();
+let spImg = null;
+function buildSpImg() {
+  const q = S.oe && S.oe.sg; if (!q) { spImg = null; return; }
+  const c = document.createElement('canvas'); c.width = q.F; c.height = q.rows; const g = c.getContext('2d'), im = g.createImageData(q.F, q.rows);
+  for (let f = 0; f < q.F; f++) for (let r = 0; r < q.rows; r++) { const u = Math.max(0, Math.min(1, (q.db[f * q.rows + r] - q.lo) / (q.hi - q.lo))), col = CMAP[Math.round(u * 255)], o = ((q.rows - 1 - r) * q.F + f) * 4; im.data[o] = col[0]; im.data[o + 1] = col[1]; im.data[o + 2] = col[2]; im.data[o + 3] = 255; }
+  g.putImageData(im, 0, 0); spImg = c;
+}
+function drawSP() {
+  const { g, w, h } = prep($('sp')), q = S.oe && S.oe.sg; if (!q || !spImg) return empty(g, w, h, '');
+  const L = 34; g.imageSmoothingEnabled = true; g.drawImage(spImg, L, 0, w - L, h - 6);
+  const r = S.r; for (const s of r.segs) if (s.in && S.inc[s.k]) { g.fillStyle = '#e10600'; g.fillRect(L + s.a / r.dur * (w - L), h - 4, (s.b - s.a) / r.dur * (w - L), 4); }
+  g.fillStyle = '#8d9097'; g.font = '12px Barlow, sans-serif';
+  for (const f of [50, 100, 200, 500, 1000, 2000, 5000, 10000]) { if (f < q.fmin || f > q.fmax) continue; const y = (h - 6) * (1 - Math.log(f / q.fmin) / Math.log(q.fmax / q.fmin)); g.fillText(f >= 1000 ? f / 1000 + 'k' : String(f), 2, y + 4); g.fillRect(L - 4, y, 4, 1); }
+}
+function drawAll() { drawTL(); drawCU(); drawSP(); }
+
+function flags(o) {
+  const r = S.r, out = [];
+  if (!r) return out;
+  if (!r.calibrated) out.push(['warn', "Couldn't find clear flapper-out stretches, so the background level is a guess. Pull the flapper out for a few seconds between holds."]);
+  if (S.opt.matched && !r.tpl) out.push(['', 'The hits were too inconsistent to learn their sound, so this run used plain loudness detection.']);
+  r.ins.forEach((s, i) => {
+    if (!S.inc[i] || !isFinite(s.rpm)) return;
+    const k = i + 1;
+    if (o && o.n > 1) { const d = (s.rpm - o.rpm) / o.rpm; if (Math.abs(d) > 0.025) out.push(['warn', `Stretch ${k} reads ${fmt(Math.abs(d) * 100, 1)}% ${d > 0 ? 'higher' : 'lower'} than the overall. Check its close-up for missed or doubled ticks.`]); }
+    if (s.irregular > Math.max(1, s.intervals * 0.05)) out.push(['warn', `Stretch ${k} has ${s.irregular} uneven gaps between ticks, so some were probably missed or doubled.`]);
+    if (isFinite(s.rpmAC) && Math.abs(s.rpmAC - s.rpm) / s.rpm > s.acTol) out.push(['warn', `In stretch ${k}, the tick count and the overall rhythm disagree by ${fmt(Math.abs(s.rpmAC - s.rpm) / s.rpm * 100, 1)}%.`]);
+  });
+  for (const dir of [-1, 1]) {
+    const ds = r.ins.map((s, i) => [s, i]).filter(([s, i]) => S.inc[i] && isFinite(s.rpm) && s.driftSig && Math.abs(s.drift) > 0.015 && Math.sign(s.drift) === dir);
+    if (!ds.length) continue;
+    const who = ds.length === 1 ? `Stretch ${ds[0][1] + 1}` : `Stretches ${ds.map(d => d[1] + 1).join(', ').replace(/, (\d+)$/, ' and $1')}`;
+    const amt = ds.map(d => Math.abs(d[0].drift) * 100), lo = Math.min(...amt), hi = Math.max(...amt);
+    out.push(['', `${who} ${dir < 0 ? 'slowed' : 'sped up'} ${fmt(lo, 1)}${hi - lo >= 0.1 ? '–' + fmt(hi, 1) : ''}% while the flapper was in.${dir < 0 ? ' The flapper may be dragging it down; the earliest ticks are closest to free-running speed.' : ''}`]);
+  }
+  if (o && !out.some(f => f[0] === 'warn')) out.unshift(['', o.n > 1 ? `All ${o.n} stretches agree within ${fmt(o.spread * 100, 1)}%.` : 'Only one usable stretch, so there is nothing to cross-check against.']);
+  return out;
+}
+function render() {
+  const r = S.r, o = r ? EE.overall(r, S.inc) : null;
+  S.o = o; gauge(o ? o.rpm : NaN);
+  $('flags').innerHTML = flags(o).map(([c, t]) => `<li class="${c}">${esc(t)}</li>`).join('');
+  if (r) status(`${S.name}: ${fmt(r.dur, 1)} s at ${fmt(r.sr)} Hz${o ? `, ${fmt(o.ticks)} ticks in ${o.n} stretch${o.n > 1 ? 'es' : ''}` : ''}.`);
+  $('segt').tBodies[0].innerHTML = r ? r.ins.map((s, i) => {
+    const note = !isFinite(s.rpm) ? 'Too few ticks' : [s.irregular ? `${s.irregular} uneven` : '', s.driftSig && Math.abs(s.drift) > 0.015 ? `drift ${s.drift > 0 ? '+' : '−'}${fmt(Math.abs(s.drift) * 100, 1)}%` : ''].filter(Boolean).join(', ');
+    return `<tr data-i="${i}" class="${i === S.sel ? 'sel' : ''}"><td><input type="checkbox" data-c="${i}" ${S.inc[i] ? 'checked' : ''} aria-label="Use stretch ${i + 1}"></td><td>${i + 1}</td><td class="n">${fmt(s.a, 1)}–${fmt(s.b, 1)} s</td><td class="n">${s.ticks.length}</td><td class="n"><b>${fmtR(s.rpm)}</b></td><td class="n">${isFinite(s.std) ? '±' + fmtR(s.std) : ''}</td><td>${esc(note)}</td></tr>`;
+  }).join('') : '';
+  renderEars(); drawAll();
+}
+function renderEars() {
+  const oe = S.oe, o = S.o, e = S.epr;
+  const match = f => { if (!o) return ''; const k = f / (o.rpm / 60); const m = Math.round(k); if (m >= 1 && m <= 12 && Math.abs(k - m) / m < 0.01) return m === 1 ? 'matches flapper speed' : `${m}× flapper speed`; const kk = (o.rpm / 60) / f, mm = Math.round(kk); if (mm >= 2 && mm <= 8 && Math.abs(kk - mm) / mm < 0.01) return `1/${mm} of flapper speed`; return ''; };
+  const mains = f => { const k = Math.round(f / 60); return k >= 1 && k <= 10 && Math.abs(f - 60 * k) < 0.8 ? 'lines up with 60 Hz power' : ''; };
+  const peaks = oe && oe.spec ? oe.spec.peaks : [];
+  $('tones').tBodies[0].innerHTML = peaks.length ? peaks.map(p => { const n = [p.root ? 'has harmonics' : '', p.fam ? `${p.h}× ${fmt(p.fam.f, 1)} Hz` : '', mains(p.f), match(p.f)].filter(Boolean).join(', '); return `<tr><td class="n">${fmt(p.f, p.f < 100 ? 2 : 1)} Hz</td><td class="n">${fmtR(p.f * 60 / e)}</td><td class="tag">${esc(n)}</td></tr>`; }).join('') : `<tr><td colspan="3" class="small">${S.r ? 'No clear tones' : ''}</td></tr>`;
+  const rh = oe ? oe.rhy : [];
+  $('rhy').tBodies[0].innerHTML = rh.length ? rh.map(q => `<tr><td class="n">${fmt(q.P * 1000, q.P < 0.1 ? 1 : 0)} ms</td><td class="n">${fmt(60 / q.P, 0)}</td><td class="n">${fmtR(60 / q.P / e)}</td><td class="tag">${esc(match(1 / q.P))}</td></tr>`).join('') : `<tr><td colspan="4" class="small">${S.r ? 'No clear rhythms' : ''}</td></tr>`;
+}
+
+let runT = 0;
+function run(delay = 30) {
+  if (!S.x) return; clearTimeout(runT); $('busy').hidden = false;
+  runT = setTimeout(() => {
+    try {
+      S.opt = opt(); const r = EE.analyze(S.x, S.sr, S.opt);
+      S.r = r; S.inc = r.ins.map(s => s.ticks.length >= 4);
+      S.sel = Math.max(0, r.ins.findIndex(s => s.ticks.length >= 4));
+      S.oe = EE.otherEars(r); buildSpImg(); render();
+    } catch (err) { status('Analysis failed: ' + err.message); }
+    $('busy').hidden = true;
+  }, delay);
+}
+function load(x, sr, name) {
+  const cap = 180 * sr; if (x.length > cap) { x = x.subarray(0, cap); name += ' (first 3 minutes)'; }
+  S.x = x; S.sr = sr; S.name = name; run();
+}
+const AC = () => new (window.AudioContext || window.webkitAudioContext)();
+$('file').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return; status('Decoding ' + f.name + '…');
+  try {
+    const ctx = AC(), buf = await f.arrayBuffer();
+    const ab = await new Promise((res, rej) => { const p = ctx.decodeAudioData(buf, res, rej); if (p && p.then) p.then(res, rej); });
+    const n = ab.length, x = new Float32Array(n);
+    for (let c = 0; c < ab.numberOfChannels; c++) { const d = ab.getChannelData(c); for (let i = 0; i < n; i++) x[i] += d[i] / ab.numberOfChannels; }
+    try { ctx.close(); } catch (_) {}
+    load(x, ab.sampleRate, f.name);
+  } catch (err) { status("Couldn't decode that file. Try an .m4a, .mp3, .wav or a phone video."); }
+  e.target.value = '';
+});
+$('demo').addEventListener('click', () => { const d = EE.demo(); load(d.x, d.sr, 'Demo: synthetic fan, 1,800 RPM free-running, dragged toward 1,750 by the flapper'); });
+$('rec').addEventListener('click', async () => {
+  if (S.rec) {
+    const R = S.rec; S.rec = null; clearInterval(R.timer);
+    try { R.proc.disconnect(); R.src.disconnect(); R.stream.getTracks().forEach(t => t.stop()); } catch (_) {}
+    $('rec').textContent = 'Record live'; $('recbox').hidden = true;
+    const n = R.chunks.reduce((u, c) => u + c.length, 0), x = new Float32Array(n); let o = 0; for (const c of R.chunks) { x.set(c, o); o += c.length; }
+    const sr = R.ctx.sampleRate; try { R.ctx.close(); } catch (_) {}
+    if (n < sr) return status('That recording was under a second. Try again.');
+    return load(x, sr, 'Live recording');
+  }
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('no mic');
+    const ctx = AC(); await ctx.resume();
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
+    const src = ctx.createMediaStreamSource(stream), proc = ctx.createScriptProcessor(4096, 1, 1), R = { ctx, stream, src, proc, chunks: [], t0: Date.now(), lvl: 0 };
+    proc.onaudioprocess = ev => { const d = ev.inputBuffer.getChannelData(0); R.chunks.push(new Float32Array(d)); let s = 0; for (let i = 0; i < d.length; i++) s += d[i] * d[i]; R.lvl = Math.sqrt(s / d.length); };
+    src.connect(proc); proc.connect(ctx.destination);
+    R.timer = setInterval(() => { $('rect').textContent = fmt((Date.now() - R.t0) / 1000, 1) + ' s'; $('lvl').style.width = Math.min(100, Math.max(0, (20 * Math.log10(R.lvl + 1e-9) + 60) / 60 * 100)) + '%'; }, 100);
+    S.rec = R; $('rec').textContent = 'Stop'; $('recbox').hidden = false; status('Recording. Cycle the flapper in and out a few times.');
+  } catch (err) { status("The microphone isn't available here, so record with your phone's recorder or camera and use Load a recording."); }
+});
+$('copy').addEventListener('click', async () => {
+  const r = S.r, o = S.o; if (!r || !o) return status('Nothing to copy yet.');
+  const lines = [`Engine Ears: ${fmtR(o.rpm)} RPM (${o.n} stretch${o.n > 1 ? 'es' : ''}, ${fmt(o.ticks)} ticks, ±${fmt(o.spread * 100, 1)}%)`, `Source: ${S.name}`];
+  r.ins.forEach((s, i) => { if (S.inc[i] && isFinite(s.rpm)) lines.push(`Stretch ${i + 1}, ${fmt(s.a, 1)}–${fmt(s.b, 1)} s: ${fmtR(s.rpm)} RPM, ${s.ticks.length} ticks`); });
+  try { await navigator.clipboard.writeText(lines.join('\n')); status('Copied.'); } catch (_) { status("Copy was blocked here. Long-press the numbers to copy them instead."); }
+});
+$('segt').addEventListener('click', e => {
+  const c = e.target.closest('[data-c]'); if (c) { S.inc[+c.dataset.c] = c.checked; render(); return; }
+  const tr = e.target.closest('tr[data-i]'); if (tr) { S.sel = +tr.dataset.i; render(); }
+});
+$('tl').addEventListener('click', e => {
+  const r = S.r; if (!r) return; const b = e.target.getBoundingClientRect(), t = (e.clientX - b.left) / b.width * r.dur;
+  const s = r.segs.find(q => q.in && t >= q.a && t <= q.b); if (s) { S.sel = s.k; render(); }
+});
+$('epr').addEventListener('click', e => {
+  const b = e.target.closest('button[data-v]'); if (!b) return; S.epr = +b.dataset.v; $('eprc').value = S.epr;
+  for (const q of $('epr').querySelectorAll('button')) q.setAttribute('aria-pressed', q === b); renderEars();
+});
+$('eprc').addEventListener('input', () => { const v = +$('eprc').value; if (v > 0) { S.epr = v; for (const q of $('epr').querySelectorAll('button')) q.setAttribute('aria-pressed', +q.dataset.v === v); renderEars(); } });
+const lab = () => { $('hpv').textContent = fmt(+$('hp').value) + ' Hz'; $('thrv').textContent = (+$('thr').value).toFixed(2); $('biasv').textContent = (+$('bias').value > 0 ? '+' : '') + $('bias').value + ' dB'; };
+for (const id of ['hp', 'thr', 'bias', 'mf', 'tpr']) $(id).addEventListener('input', () => { lab(); run(400); });
+const ro = new ResizeObserver(() => drawAll()); for (const id of ['tlw', 'cuw', 'spw']) ro.observe($(id));
+try { if (document.fonts) document.fonts.ready.then(() => gauge(S.o ? S.o.rpm : NaN)); } catch (_) {}
+lab(); gauge(NaN); status('Running the demo so there is something to look at…');
+setTimeout(() => $('demo').click(), 60);
+}
+</script>
+<script>if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
+</body>
+</html>
